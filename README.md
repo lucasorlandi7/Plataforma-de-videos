@@ -7,6 +7,12 @@ prontos para postar, em lote.
 Criei para resolver um problema real: eu produzia esses vídeos à mão como afiliado
 e levava horas para cada lote. Com a plataforma, um lote de 10 vídeos sai em minutos.
 
+## Demonstração
+
+![Produto, descrição e roteiros gerados pela IA](tela-1.png)
+
+![Vídeos gerados prontos para download](tela-2.png)
+
 ## Como funciona
 
 1. **Cadastro do produto:** envio das gravações reais do produto.
