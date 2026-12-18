@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Plataforma de Vídeos</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #111; color: #eee;
+           max-width: 760px; margin: 40px auto; padding: 0 16px; }
+    h1 { font-size: 26px; }
+    h2 { font-size: 18px; margin-top: 36px; border-bottom: 1px solid #333; padding-bottom: 6px; }
+    label { display: block; margin-top: 16px; font-weight: bold; }
+    small { color: #999; font-weight: normal; }
+    input, textarea, select { width: 100%; margin-top: 6px; padding: 10px; box-sizing: border-box;
+      background: #222; color: #eee; border: 1px solid #444; border-radius: 6px; font-size: 14px; }
+    textarea { height: 110px; }
+    #sobre { height: 160px; }
+    #roteiros { height: 300px; }
+    button { margin-top: 16px; padding: 12px 24px; font-size: 15px; border: none;
+             border-radius: 6px; background: #ff6a00; color: white; cursor: pointer; }
+    button.secundario { background: #333; }
+    button:disabled { background: #555; cursor: wait; }
+    .linha { display: flex; gap: 12px; align-items: end; }
+    .linha > * { flex: 1; }
+    .erro { color: #ff5555; white-space: pre-wrap; }
+    #progresso { display: none; margin-top: 24px; }
+    .barra { height: 14px; background: #333; border-radius: 7px; overflow: hidden; margin-top: 8px; }
+    .barra div { height: 100%; width: 0; background: #ff6a00; transition: width 0.5s; }
+    .videos { display: grid; grid-template-columns: repeat(auto-fill, 160px); gap: 12px; margin-top: 12px; }
+    .videos video { width: 160px; border-radius: 6px; }
+    .videos a { color: #ff6a00; font-size: 13px; }
+    #baixar-todos { display: none; }
+  </style>
+</head>
+<body>
+  <h1>Plataforma de Vídeos</h1>
+
+  <h2>1. Produto</h2>
+  <label>Nome do produto <small>(escolha da lista ou digite um novo)</small></label>
+  <input id="produto" list="lista-produtos" placeholder="ex.: caneleira">
+  <datalist id="lista-produtos"></datalist>
+
+  <label>Gravações do produto <small>(só se for produto novo ou gravação nova)</small></label>
+  <input type="file" id="gravacoes" accept="video/mp4" multiple>
+  <button class="secundario" id="botao-descrever">Descrever com IA</button>
+  <p id="msg-descrever"></p>
+
+  <label>Sobre o produto <small>(o que ele faz, o que aparece no vídeo e o que NÃO pode falar ou mostrar)</small></label>
+  <textarea id="sobre" placeholder="Clique em 'Descrever com IA' ou escreva aqui."></textarea>
+
+  <h2>2. Roteiros</h2>
+  <div class="linha">
+    <div>
+      <label>Quantidade</label>
+      <input type="number" id="quantidade" value="10" min="1" max="20">
+    </div>
+    <button class="secundario" id="botao-roteiros">Gerar roteiros com IA</button>
+  </div>
+  <label>Roteiros <small>(pode editar; um roteiro por bloco, separados por uma linha em branco)</small></label>
+  <textarea id="roteiros"></textarea>
+  <p id="msg-roteiros"></p>
+
+  <h2>3. Narração</h2>
+  <label>Voz</label>
+  <select id="voz">
+    <option>Puck</option><option>Charon</option><option>Fenrir</option>
+    <option>Orus</option><option>Kore</option><option>Aoede</option>
+  </select>
+  <label>Estilo da voz</label>
+  <textarea id="estilo">Fale em português do Brasil, como um rapaz jovem contando pra um amigo sobre um produto que comprou e gostou. Tom animado e natural, ritmo um pouco rápido, sem parecer locutor nem propaganda.</textarea>
+  <label>Ou envie áudios prontos <small>(opcional; na mesma ordem dos roteiros)</small></label>
+  <input type="file" id="audios" accept=".wav,.mp3" multiple>
+
+  <button id="botao-gerar">Gerar vídeos</button>
+  <p id="mensagem"></p>
+
+  <div id="progresso">
+    <div id="etapa">Começando...</div>
+    <div class="barra"><div id="barra"></div></div>
+  </div>
+
+  <h2>Vídeos prontos</h2>
+  <button id="baixar-todos" onclick="location.href='/baixar-todos'">Baixar todos (.zip)</button>
+  <div class="videos" id="videos"></div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    // Lista de produtos existentes
+    fetch("/produtos").then(r => r.json()).then(nomes => {
+      nomes.forEach(n => $("lista-produtos").innerHTML += `<option value="${n}">`);
+    });
+
+    // Ao escolher um produto, carrega o "Sobre" salvo dele
+    $("produto").addEventListener("change", async () => {
+      if (!$("produto").value) return;
+      const r = await fetch("/sobre/" + encodeURIComponent($("produto").value));
+      const s = await r.json();
+      if (s.sobre) $("sobre").value = s.sobre;
+    });
+
+    // Botão: a IA olha as gravações e escreve o "Sobre o produto"
+    $("botao-descrever").addEventListener("click", async () => {
+      const dados = new FormData();
+      dados.append("produto", $("produto").value);
+      for (const g of $("gravacoes").files) dados.append("gravacoes", g);
+      $("botao-descrever").disabled = true;
+      $("msg-descrever").className = "";
+      $("msg-descrever").textContent = "A IA está olhando as gravações...";
+      const r = await fetch("/descrever", { method: "POST", body: dados });
+      const s = await r.json();
+      $("botao-descrever").disabled = false;
+      if (!r.ok) { $("msg-descrever").className = "erro"; $("msg-descrever").textContent = s.erro; return; }
+      $("sobre").value = s.sobre;
+      $("msg-descrever").textContent = "Pronto! Confira e acrescente algum cuidado se precisar.";
+    });
+
+    // Botão: gerar roteiros com IA
+    $("botao-roteiros").addEventListener("click", async () => {
+      $("botao-roteiros").disabled = true;
+      $("msg-roteiros").className = "";
+      $("msg-roteiros").textContent = "A IA está escrevendo os roteiros...";
+      const r = await fetch("/roteiros", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ produto: $("produto").value, sobre: $("sobre").value,
+                               quantidade: $("quantidade").value })
+      });
+      const s = await r.json();
+      $("botao-roteiros").disabled = false;
+      if (!r.ok) { $("msg-roteiros").className = "erro"; $("msg-roteiros").textContent = s.erro; return; }
+      $("roteiros").value = s.roteiros;
+      $("msg-roteiros").textContent = "Pronto! Leia e ajuste o que quiser antes de gerar os vídeos.";
+    });
+
+    // Botão: gerar vídeos
+    $("botao-gerar").addEventListener("click", async () => {
+      const dados = new FormData();
+      dados.append("produto", $("produto").value);
+      dados.append("sobre", $("sobre").value);
+      dados.append("roteiros", $("roteiros").value);
+      dados.append("voz", $("voz").value);
+      dados.append("estilo", $("estilo").value);
+      for (const g of $("gravacoes").files) dados.append("gravacoes", g);
+      const datas = [];
+      for (const a of $("audios").files) { dados.append("audios", a); datas.push(a.lastModified); }
+      dados.append("datas_audios", JSON.stringify(datas));
+
+      $("botao-gerar").disabled = true;
+      $("mensagem").className = "";
+      $("mensagem").textContent = "Enviando...";
+      const r = await fetch("/gerar", { method: "POST", body: dados });
+      const s = await r.json();
+      if (!r.ok) {
+        $("mensagem").className = "erro";
+        $("mensagem").textContent = s.erro;
+        $("botao-gerar").disabled = false;
+        return;
+      }
+      $("mensagem").textContent = "";
+      $("progresso").style.display = "block";
+      $("baixar-todos").style.display = "none";
+      acompanhar();
+    });
+
+    // Pergunta pro servidor como está, a cada 2 segundos
+    async function acompanhar() {
+      const s = await (await fetch("/status")).json();
+      $("etapa").textContent = s.total
+        ? `${s.etapa}  ${s.feitos} de ${s.total} vídeos prontos`
+        : s.etapa;
+      $("barra").style.width = (s.total ? (s.feitos / s.total) * 100 : 0) + "%";
+      $("videos").innerHTML = s.videos.map(v => `
+        <div><video src="/prontos/${v}" controls></video>
+        <a href="/prontos/${v}" download>Baixar ${v}</a></div>`).join("");
+      if (s.rodando) { setTimeout(acompanhar, 2000); return; }
+      $("botao-gerar").disabled = false;
+      if (s.erro) {
+        $("mensagem").className = "erro";
+        $("mensagem").textContent = s.erro;
+      } else {
+        $("etapa").textContent = "Pronto! Todos os vídeos foram gerados.";
+        $("baixar-todos").style.display = "inline-block";
+      }
+    }
+  </script>
+</body>
+</html>
