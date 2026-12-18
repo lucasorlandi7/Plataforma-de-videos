@@ -1,0 +1,15 @@
+# Vídeos, áudios e gravações (pesados e pessoais)
+*.mp4
+*.wav
+*.mp3
+produtos/
+lote/
+prontos/
+
+# Modelo do Whisper (passa do limite do GitHub)
+*.bin
+
+# Arquivos de teste e do Python
+falas.srt
+roteiro.txt
+__pycache__/
